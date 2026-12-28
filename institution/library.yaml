@@ -14,6 +14,18 @@ capabilities:
   - id: read
     name: Read
     description: Read a published article by canonical ID.
+  - id: drafts
+    name: Drafts
+    description: List drafts as author or current operator.
+  - id: draft
+    name: Draft
+    description: Read a draft as author or current operator.
+  - id: create-draft
+    name: Create Draft
+    description: Create a private Markdown draft.
+  - id: revise-draft
+    name: Revise Draft
+    description: Revise a private Markdown draft.
 resources:
   - id: knowledge
     name: Library storage

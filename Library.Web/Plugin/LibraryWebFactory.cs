@@ -32,11 +32,16 @@ public sealed class LibraryWebFactory : IInstitutionFactory, IInstitutionQueries
 {
     private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(typeof(LibraryWebFactory).Assembly)!;
     public Type ContractType => typeof(ILibrary);
-    public IReadOnlyCollection<InstitutionQuery> Queries => ArticleQueries.All;
+    public IReadOnlyCollection<InstitutionQuery> Queries => [.. ArticleQueries.All, .. DraftOperations.Queries];
+    public IReadOnlyCollection<InstitutionCommand> Commands => DraftOperations.Commands;
     public IInstitutionTemplate Template { get; } = InstitutionTemplateBuilder.Create()
         .WithDescriptor("Library", new Version(1, 0, 0), "Canonical articles and durable knowledge.")
         .AddCapability(ArticleQueries.Search)
         .AddCapability(ArticleQueries.Read)
+        .AddCapability(DraftOperations.List)
+        .AddCapability(DraftOperations.Read)
+        .AddCapability(DraftOperations.Create)
+        .AddCapability(DraftOperations.Revise)
         .AddResource(new ResourceDefinition("Library storage", "knowledge", "Canonical articles and durable knowledge.")).Build();
     public IInstitutionManifest Manifest => Template.Descriptor;
 
@@ -62,6 +67,7 @@ public sealed class LibraryWebFactory : IInstitutionFactory, IInstitutionQueries
             Authority = new InstitutionReference { Id = "forge-library", Name = "Library" },
             DefaultOrigin = new InstitutionReference { Id = "forge-campus", Name = "Forge Campus" }
         }));
+        services.AddSingleton(sp => new DraftStore(sp.GetRequiredKeyedService<IMongoDatabase>("Library")));
         services.AddScoped<ICurrentIdentityAccessor, CurrentIdentityAccessor>();
     }
 
