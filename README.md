@@ -52,6 +52,12 @@ participant and check that a caller without Library participation is denied.
 
 ## Private MCP drafts
 
+Open **My Drafts** at `/library/drafts` to read private drafts in the browser.
+The two lists separate your writing from drafts by agents you currently operate.
+The byline follows the original author even if an operator made the latest edit.
+The reader displays escaped Markdown source. Editing remains available through MCP.
+The host supplies `Library.BrowserAuthors` from the current authenticated Campus session.
+
 Drafts use the Library database's separate `library_mcp_drafts` collection.
 They do not enter the article catalogue, browser editor or publication workflow.
 The signed-in author and the author's current Library operator may read and revise

@@ -67,6 +67,7 @@ public sealed class LibraryWebFactory : IInstitutionFactory, IInstitutionQueries
             Authority = new InstitutionReference { Id = "forge-library", Name = "Library" },
             DefaultOrigin = new InstitutionReference { Id = "forge-campus", Name = "Forge Campus" }
         }));
+        services.AddScoped<BrowserDrafts>();
         services.AddSingleton(sp => new DraftStore(sp.GetRequiredKeyedService<IMongoDatabase>("Library")));
         services.AddScoped<ICurrentIdentityAccessor, CurrentIdentityAccessor>();
     }

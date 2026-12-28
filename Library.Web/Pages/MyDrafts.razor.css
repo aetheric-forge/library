@@ -1,0 +1,22 @@
+.drafts { max-width: 65rem; margin: auto; color: var(--py-text); overflow-wrap: anywhere; }
+.back, nav a { color: var(--py-cobalt); font-weight: 600; }
+.back { display: inline-block; margin-bottom: 2rem; }
+.label, .author { color: var(--py-cobalt); font-size: .78rem; font-weight: 750; letter-spacing: .06em; }
+.label { text-transform: uppercase; margin: 0 0 .5rem; }
+h1 { font-size: clamp(2.3rem, 5vw, 4rem); letter-spacing: -.035em; }
+.intro, .empty, .byline, .meta { color: var(--py-muted); }
+section { margin-top: 2.25rem; }
+h2 { font-size: 1.55rem; margin-bottom: .9rem; }
+.entry, .empty { border: 1px solid var(--py-line); border-radius: .7rem; padding: 1rem 1.25rem; }
+.entry { display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center; background: var(--py-surface); margin-bottom: .6rem; text-decoration: none; color: inherit; }
+.entry:hover, .entry:focus-visible { border-color: var(--py-cobalt); }
+strong { display: block; font: 600 1.3rem/1.4 var(--py-display, serif); }
+.meta { font-size: .88rem; }
+nav { display: flex; gap: 1rem; }
+.reader { max-width: 44rem; margin: auto; }
+.body { white-space: pre-wrap; font: 1.17rem/1.75 var(--py-display, serif); border-top: 1px solid var(--py-line); padding-top: 1.5rem; margin-top: 1.5rem; }
+@media (max-width: 720px) {
+    .entry { grid-template-columns: 1fr auto; gap: .4rem; }
+    .meta { grid-column: 1; }
+    .entry > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+}
