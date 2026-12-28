@@ -1,0 +1,111 @@
+@page "/library/drafts"
+@page "/library/drafts/{DraftId:guid}"
+@using Library.Web.Plugin
+@using Microsoft.AspNetCore.Http
+@inject BrowserDrafts Browser
+@inject DraftStore Store
+@inject ILogger<MyDrafts> Logger
+
+<PageTitle>My Drafts | Library</PageTitle>
+
+<div class="drafts" data-enhance-nav="false">
+    <a class="back" href="@(DraftId.HasValue ? "/library/drafts" : "/library")">← @(DraftId.HasValue ? "My Drafts" : "Articles")</a>
+    @if (message != null)
+    {
+        <h1>My Drafts</h1>
+        <p role="alert">@message</p>
+    }
+    else if (draft != null)
+    {
+        var latest = draft.History[^1];
+        <article class="reader">
+            <p class="label">Private draft · Revision @draft.Revision</p>
+            <h1>@latest.Title</h1>
+            <p class="byline">@Byline(draft.Author) · Updated @Date(latest.At)</p>
+            <div class="body">@latest.Body</div>
+        </article>
+    }
+    else
+    {
+        <p class="label">Library · Private</p>
+        <h1>My Drafts</h1>
+        <p class="intro">Read the latest MCP drafts you wrote or can access as an agent’s operator.</p>
+        @foreach (var section in sections)
+        {
+            <section>
+                <h2>@section.Heading</h2>
+                @if (section.Items.Count == 0)
+                {
+                    <p class="empty">@(section.Page == 1 ? section.Empty : "No more drafts on this page.")</p>
+                }
+                @foreach (var item in section.Items.Take(BrowserDrafts.PageSize))
+                {
+                    <a class="entry" href="/library/drafts/@item.Id">
+                        <span><span class="author">@Byline(item.Author)</span><strong>@item.Title</strong></span>
+                        <span class="meta">Revision @item.Revision · @Date(item.Updated)</span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                }
+                @if (section.Page > 1 || section.Items.Count > BrowserDrafts.PageSize)
+                {
+                    <nav aria-label="@section.Heading">
+                        @if (section.Page > 1)
+                        {
+                            <a href="@PageLink(section, -1)">← Previous</a>
+                        }
+                        @if (section.Items.Count > BrowserDrafts.PageSize)
+                        {
+                            <a href="@PageLink(section, 1)">Next →</a>
+                        }
+                    </nav>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext Context { get; set; } = default!;
+    [Parameter] public Guid? DraftId { get; set; }
+    [SupplyParameterFromQuery(Name = "mine")] public int? Mine { get; set; }
+    [SupplyParameterFromQuery(Name = "agents")] public int? Agents { get; set; }
+    private Guid caller;
+    private Dictionary<Guid, string> authors = [];
+    private DraftSection[] sections = [];
+    private Draft? draft;
+    private string? message;
+
+    private static string Date(DateTime utc) => utc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    private string Byline(string author) => Guid.Parse(author) == caller ? "Written by you" : $"Agent · {authors[Guid.Parse(author)]}";
+    private static int PageNumber(int? value) => value is > 0 and <= 100000000 ? value.Value : 1;
+    private string PageLink(DraftSection section, int step) =>
+        $"/library/drafts?mine={PageNumber(Mine) + (section.Parameter == "mine" ? step : 0)}&agents={PageNumber(Agents) + (section.Parameter == "agents" ? step : 0)}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Context.Response.Headers.CacheControl = "private, no-store";
+        var ct = Context.RequestAborted;
+        try
+        {
+            (caller, authors) = await Browser.ResolveAsync(Context.User, ct);
+            if (DraftId is { } id)
+            {
+                draft = await Store.ReadAsync(id.ToString("D"), authors.Keys.Select(a => a.ToString("D")).ToArray(), ct);
+                if (draft == null) message = "This draft is unavailable.";
+            }
+            else
+            {
+                sections = await Browser.ListAsync(caller, authors, PageNumber(Mine), PageNumber(Agents), ct);
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            message = "Sign in with an active Library membership to view private drafts.";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogError("Library draft lookup failed ({ErrorType}).", ex.GetType().Name);
+            message = "The Library couldn’t open your drafts. Please try again.";
+        }
+    }
+}

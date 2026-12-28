@@ -14,6 +14,16 @@ internal sealed class DraftStore(IMongoDatabase database)
 {
     private readonly IMongoCollection<Draft> drafts = database.GetCollection<Draft>("library_mcp_drafts");
 
+    internal async Task<List<DraftPreview>> PreviewsAsync(string[] authors, int page, CancellationToken ct)
+    {
+        if (authors.Length == 0) return [];
+        return await drafts.Aggregate().Match(d => authors.Contains(d.Author))
+            .Project(d => new DraftPreview(d.Id, d.Author, d.History[d.Revision - 1].Title,
+                d.Revision, d.History[d.Revision - 1].At))
+            .SortByDescending(d => d.Updated).ThenBy(d => d.Id)
+            .Skip((page - 1) * BrowserDrafts.PageSize).Limit(BrowserDrafts.PageSize + 1).ToListAsync(ct);
+    }
+
     public Task<List<DraftHeader>> ListAsync(string[] authors, int offset, CancellationToken ct) =>
         drafts.Find(d => authors.Contains(d.Author)).SortBy(d => d.Id).Skip(offset).Limit(25)
             .Project(d => new DraftHeader(d.Id, d.Revision, d.History[d.Revision - 1].Title)).ToListAsync(ct);

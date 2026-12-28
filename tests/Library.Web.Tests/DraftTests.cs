@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using AethericForge.Runtime.Institutions.Abstractions.Primitives;
 using Library.Web.Plugin;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,5 +73,88 @@ public class DraftTests
         Assert.Equal(author.ParticipantId.ToString(), record!.Author);
         Assert.Equal(2, record.History.Length);
         Assert.Equal(editor.PrincipalId.ToString(), record.History[1].Principal);
+    }
+
+    [MongoFact]
+    public async Task Browser_separates_my_drafts_and_agents_and_rechecks_direct_links()
+    {
+        var db = new MongoClient("mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=6000")
+            .GetDatabase("test_library_" + Guid.NewGuid().ToString("N"));
+        var store = new DraftStore(db);
+        var me = Guid.NewGuid();
+        var agent = Guid.NewGuid();
+        var assigned = true;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(store);
+        services.AddScoped<BrowserDrafts>();
+        services.AddKeyedSingleton<Func<ClaimsPrincipal, CancellationToken, Task<(Guid Caller, Dictionary<Guid, string> Authors)>>>(
+            "Library.BrowserAuthors", (_, _) =>
+            {
+                var authors = new Dictionary<Guid, string> { [me] = "Operator" };
+                if (assigned) authors[agent] = "Athena";
+                return Task.FromResult((me, authors));
+            });
+        await using var provider = services.BuildServiceProvider();
+        async Task<Guid> Create(Guid author, string title)
+        {
+            var id = Guid.NewGuid();
+            var edit = new DraftEdit("op", "principal", author.ToString(), "issuer", "sub", null, "correlation",
+                DateTime.UtcNow, title, "Private <script>alert(1)</script>");
+            Assert.True(await store.CreateAsync(new(id.ToString(), author.ToString(), 1, [edit]), default));
+            return id;
+        }
+        var mine = await Create(me, "Field notes");
+        var theirs = await Create(agent, "The Purpose of the Library");
+        var hidden = await Create(Guid.NewGuid(), "Unrelated title");
+        var current = await store.ReadAsync(theirs.ToString(), [agent.ToString()], default);
+        Assert.True(await store.AppendAsync(current!, current!.History[0] with
+            { Title = "Revised by operator", Participant = me.ToString() }, default));
+
+        async Task<string> Render(Guid? id = null)
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            await using var renderer = new HtmlRenderer(sp, sp.GetRequiredService<ILoggerFactory>());
+            var context = new DefaultHttpContext { RequestServices = sp };
+            return await renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                RenderFragment page = builder =>
+                {
+                    builder.OpenComponent<Library.Web.Pages.MyDrafts>(0);
+                    builder.AddAttribute(1, "DraftId", id);
+                    builder.CloseComponent();
+                };
+                var result = await renderer.RenderComponentAsync<CascadingValue<HttpContext>>(
+                    ParameterView.FromDictionary(new Dictionary<string, object?>
+                    {
+                        ["Value"] = context, ["ChildContent"] = page, ["IsFixed"] = true
+                    }));
+                Assert.Equal("private, no-store", context.Response.Headers.CacheControl.ToString());
+                var html = result.ToHtmlString();
+                Assert.DoesNotContain("<script>", html);
+                return System.Net.WebUtility.HtmlDecode(html);
+            });
+        }
+
+        var list = await Render();
+        var groups = list.Split("Written by agents I operate");
+        Assert.Equal(2, groups.Length);
+        Assert.Contains("Written by me", groups[0]);
+        Assert.Contains("Field notes", groups[0]);
+        Assert.DoesNotContain("Revised by operator", groups[0]);
+        Assert.Contains("Agent · Athena", groups[1]);
+        Assert.Contains("Revised by operator", groups[1]);
+        Assert.DoesNotContain("Unrelated title", list);
+        Assert.DoesNotContain("alert(1)", list);
+        Assert.Contains("Written by you", await Render(mine));
+        var reader = await Render(theirs);
+        Assert.Contains("Agent · Athena", reader);
+        Assert.Contains("Revision 2", reader);
+        Assert.Contains("Private <script>alert(1)</script>", reader);
+        assigned = false;
+        Assert.DoesNotContain("Revised by operator", await Render());
+        Assert.Equal(await Render(hidden), await Render(theirs));
+        Assert.Contains("This draft is unavailable", await Render(theirs));
     }
 }

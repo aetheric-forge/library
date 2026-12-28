@@ -12,7 +12,10 @@
             <h1>Articles</h1>
             <p>File, revise, and prepare writing created through the Forge campus.</p>
         </div>
-        <a class="btn btn-primary" href="/library/articles/new">New article</a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-primary" href="/library/drafts" data-enhance-nav="false">My Drafts</a>
+            <a class="btn btn-primary" href="/library/articles/new">New article</a>
+        </div>
     </header>
 
     @if (isLoading)
