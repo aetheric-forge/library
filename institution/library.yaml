@@ -7,7 +7,13 @@ dependencies: []
 domains: []
 organizations: []
 roles: []
-capabilities: []
+capabilities:
+  - id: search
+    name: Search
+    description: Search published article titles.
+  - id: read
+    name: Read
+    description: Read a published article by canonical ID.
 resources:
   - id: knowledge
     name: Library storage
