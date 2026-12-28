@@ -28,12 +28,15 @@ public sealed class LibraryWebPackage : IInstitutionPluginPackage
     public IReadOnlyCollection<IInstitutionFactory> GetFactories() => [new LibraryWebFactory()];
 }
 
-public sealed class LibraryWebFactory : IInstitutionFactory
+public sealed class LibraryWebFactory : IInstitutionFactory, IInstitutionQueries
 {
     private readonly AssemblyLoadContext _context = AssemblyLoadContext.GetLoadContext(typeof(LibraryWebFactory).Assembly)!;
     public Type ContractType => typeof(ILibrary);
+    public IReadOnlyCollection<InstitutionQuery> Queries => ArticleQueries.All;
     public IInstitutionTemplate Template { get; } = InstitutionTemplateBuilder.Create()
         .WithDescriptor("Library", new Version(1, 0, 0), "Canonical articles and durable knowledge.")
+        .AddCapability(ArticleQueries.Search)
+        .AddCapability(ArticleQueries.Read)
         .AddResource(new ResourceDefinition("Library storage", "knowledge", "Canonical articles and durable knowledge.")).Build();
     public IInstitutionManifest Manifest => Template.Descriptor;
 
