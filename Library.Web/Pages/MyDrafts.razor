@@ -30,15 +30,15 @@
         <p class="label">Library · Private</p>
         <h1>My Drafts</h1>
         <p class="intro">Read the latest MCP drafts you wrote or can access as an agent’s operator.</p>
-        @foreach (var section in sections)
+        @foreach (var group in sections)
         {
             <section>
-                <h2>@section.Heading</h2>
-                @if (section.Items.Count == 0)
+                <h2>@group.Heading</h2>
+                @if (group.Items.Count == 0)
                 {
-                    <p class="empty">@(section.Page == 1 ? section.Empty : "No more drafts on this page.")</p>
+                    <p class="empty">@(group.Page == 1 ? group.Empty : "No more drafts on this page.")</p>
                 }
-                @foreach (var item in section.Items.Take(BrowserDrafts.PageSize))
+                @foreach (var item in group.Items.Take(BrowserDrafts.PageSize))
                 {
                     <a class="entry" href="/library/drafts/@item.Id">
                         <span><span class="author">@Byline(item.Author)</span><strong>@item.Title</strong></span>
@@ -46,16 +46,16 @@
                         <span aria-hidden="true">→</span>
                     </a>
                 }
-                @if (section.Page > 1 || section.Items.Count > BrowserDrafts.PageSize)
+                @if (group.Page > 1 || group.Items.Count > BrowserDrafts.PageSize)
                 {
-                    <nav aria-label="@section.Heading">
-                        @if (section.Page > 1)
+                    <nav aria-label="@group.Heading">
+                        @if (group.Page > 1)
                         {
-                            <a href="@PageLink(section, -1)">← Previous</a>
+                            <a href="@PageLink(group, -1)">← Previous</a>
                         }
-                        @if (section.Items.Count > BrowserDrafts.PageSize)
+                        @if (group.Items.Count > BrowserDrafts.PageSize)
                         {
-                            <a href="@PageLink(section, 1)">Next →</a>
+                            <a href="@PageLink(group, 1)">Next →</a>
                         }
                     </nav>
                 }
@@ -78,8 +78,8 @@
     private static string Date(DateTime utc) => utc.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     private string Byline(string author) => Guid.Parse(author) == caller ? "Written by you" : $"Agent · {authors[Guid.Parse(author)]}";
     private static int PageNumber(int? value) => value is > 0 and <= 100000000 ? value.Value : 1;
-    private string PageLink(DraftSection section, int step) =>
-        $"/library/drafts?mine={PageNumber(Mine) + (section.Parameter == "mine" ? step : 0)}&agents={PageNumber(Agents) + (section.Parameter == "agents" ? step : 0)}";
+    private string PageLink(DraftSection group, int step) =>
+        $"/library/drafts?mine={PageNumber(Mine) + (group.Parameter == "mine" ? step : 0)}&agents={PageNumber(Agents) + (group.Parameter == "agents" ? step : 0)}";
 
     protected override async Task OnParametersSetAsync()
     {
