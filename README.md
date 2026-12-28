@@ -22,7 +22,7 @@ The Campus Web owner authenticates the caller and resolves active Library partic
 for every call. Both human and agent participants can read published articles with
 Campus or Public visibility. Private, unlisted and unpublished records return the same
 `article_unavailable` response as missing records. Results omit notes, provenance
-and identity details. No MCP command is registered.
+and identity details.
 
 Call `campus_capabilities` with `{"institution":"library"}`. Example `campus_query` arguments:
 
@@ -49,3 +49,35 @@ Configure `Campus__WorkflowOwners__library` on MCP with the verified Campus Web
 HTTPS gRPC origin. Follow Delivery's enrollment procedure and retain the existing
 fallback and World Forge owner. Verify discovery, search and read with an active
 participant and check that a caller without Library participation is denied.
+
+## Private MCP drafts
+
+Drafts use the Library database's separate `library_mcp_drafts` collection.
+They do not enter the article catalogue, browser editor or publication workflow.
+The signed-in author and the author's current Library operator may read and revise
+them. Campus rechecks active participation, identity and operator assignment on each
+request using the keyed `Library.DraftAuthors` policy. A missing policy hides the
+draft capabilities. Sponsorship or administrator status alone grants no access.
+Every edit records the acting principal, participant, verified issuer and subject,
+client, correlation and timestamp. Operator edits retain the original author.
+
+Use `campus_query` with institution `library` and one of these capabilities.
+
+* `library.drafts` returns up to 25 accessible draft IDs, titles and revisions. Optional `offset` starts at zero.
+* `library.draft` takes `id` and returns the latest revision including its Markdown body.
+
+Use `campus_execute` with institution `library` and the following commands.
+
+* `library.create-draft` takes `operationId`, `title` and `body`. It returns `id` and `revision`.
+* `library.revise-draft` also requires `id` and the current `revision`. Send the complete replacement title and body.
+
+Generate a fresh UUID for each edit. After a lost response, retry the identical
+command with the same UUID. Create retries are scoped to the participant.
+Revision retries are scoped to the draft and editor. A successful replay returns
+the original receipt. After `revision_changed`, read the current draft before
+reconciling the edit. No automatic overwrite or merge occurs. A single MongoDB
+document holds at most 64 revisions, each with a title of 1–200 characters and
+a Markdown body up to 128 KiB. No draft is automatically promoted or deleted.
+
+For integration tests use a disposable loopback MongoDB on port 27017 with
+`LIBRARY_TEST_MONGO=1`. CI provides the database service.

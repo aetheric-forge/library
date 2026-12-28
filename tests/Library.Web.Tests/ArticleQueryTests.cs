@@ -22,11 +22,13 @@ public class ArticleQueryTests
             query.Contract.Permission, input == null ? null : JsonSerializer.SerializeToElement(input));
 
     [Fact]
-    public async Task Discovery_requires_library_participation_and_never_offers_writes()
+    public async Task Published_queries_require_participation_and_drafts_require_a_policy()
     {
         using var services = new ServiceCollection().BuildServiceProvider();
-        Assert.Empty(Module.Commands);
-        foreach (var query in Module.Queries)
+        foreach (var command in Module.Commands)
+            Assert.False(await command.Contract.AuthorizeAsync(services, new(Actor, "library", "library." + command.Contract.Definition.Name,
+                OperationKind.Command, command.Contract.Permission, null), default));
+        foreach (var query in new[] { Search, Read })
         {
             var request = Request(query);
             var authorize = query.Contract.AuthorizeAsync;
